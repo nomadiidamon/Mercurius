@@ -9,8 +9,11 @@ releasing. Changes solely to migration or finalization plans are not recorded.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-19
+
 ### Changed
 
+- Updated the project, Python package, and Doxygen version to 0.5.2.
 - Added the changelog to the documentation site and its deployment workflow.
 
 ## [0.5.1] - 2026-11-05
@@ -52,6 +55,7 @@ extraction and development work recorded in the repository history.
 
 - Corrected Doxygen example and documentation paths.
 
-[Unreleased]: https://github.com/nomadiidamon/Mercurius/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/nomadiidamon/Mercurius/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/nomadiidamon/Mercurius/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/nomadiidamon/Mercurius/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/nomadiidamon/Mercurius/tree/v0.5.0
