@@ -9,6 +9,10 @@ releasing. Changes solely to migration or finalization plans are not recorded.
 
 ## [Unreleased]
 
+### Changed
+
+- Added the changelog to the documentation site and its deployment workflow.
+
 ## [0.5.1] - 2026-11-05
 
 ### Changed

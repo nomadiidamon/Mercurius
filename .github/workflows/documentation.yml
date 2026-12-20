@@ -9,6 +9,7 @@ on:
       - 'docs/**'
       - 'examples/**'
       - 'README.md'
+      - 'CHANGELOG.md'
       - 'Doxyfile'
       - 'project.ini'
       - '.github/workflows/documentation.yml'
@@ -122,6 +123,7 @@ jobs:
       - name: Verify documentation output
         run: |
           test -f docs/html/index.html
+          grep -lF 'All notable changes to this project are documented here.' docs/html/*.html > /dev/null
           echo "Documentation generated successfully"
 
       - name: Upload Pages artifact

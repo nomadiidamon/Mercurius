@@ -27,6 +27,7 @@ requirement) lives in [project.ini](project.ini).
   delivery ordering, filtering, failures, and stop/shutdown behavior.
 - [Python API reference](docs/Mercurius.md) covers installation, a quick start,
   and the public classes, methods, and helpers.
+- [Changelog](CHANGELOG.md) records notable project changes by release.
 
 For installation and a quick-start example, see the
 [Python package README](python/README.md).
