@@ -9,7 +9,7 @@ Mercurius was developed by abstracting useful and common logic from
 
 ## Status
 
-Current version: 0.5.1. Project metadata (name, version, license, Python
+Current version: 0.5.2. Project metadata (name, version, license, Python
 requirement) lives in [project.ini](project.ini).
 
 | Implementation | State |
