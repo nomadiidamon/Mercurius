@@ -22,6 +22,8 @@ See [`docs/Architecture.md`](docs/Architecture.md) for the full layout.
 
 - A change to behavior should update [`docs/Semantics.md`](docs/Semantics.md) (or [`docs/Concepts.md`](docs/Concepts.md)) and at least one of the language implementations. An issue should be created for the language where the chagne was not propgated.
 - Keep docs and examples consistent with current langauage implementations.
+- Record completed, notable work in [`CHANGELOG.md`](CHANGELOG.md) under
+  Unreleased; move entries to a dated version section at release.
 
 ## Getting Started
 
