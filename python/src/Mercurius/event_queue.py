@@ -102,10 +102,12 @@ class EventQueue:
                     f"queue {self._name!r} only accepts {sorted(self._accepted)}; "
                     f"cannot subscribe to {rejected}"
                 )
-        if not hasattr(subscriber, "on_event"):
-            if not callable(subscriber):
-                raise TypeError("subscriber must have on_event(event) or be callable")
+        if callable(subscriber):
             subscriber = _CallableSubscriber(subscriber)
+        else:
+            callback = getattr(subscriber, "on_event", None)
+            if not callable(callback):
+                raise TypeError("subscriber must have callable on_event(event) or be callable")
         subscription = Subscription(types, subscriber, self)
         with self._lock:
             for event_type in types:
@@ -180,8 +182,17 @@ class EventQueue:
     def shutdown(self, drain: bool = True, timeout: Optional[float] = 5.0) -> bool:
         """stop(), then release every subscription. Returns stop()'s result."""
         finished = self.stop(drain=drain, timeout=timeout)
-        for sub in self.subscriptions:
-            sub.unsubscribe()
+        if finished:
+            for sub in self.subscriptions:
+                sub.unsubscribe()
+        elif threading.current_thread() is self._thread:
+            with self._queue.mutex:
+                has_pending_event = any(
+                    item is not _STOP for item in self._queue.queue
+                )
+            if not has_pending_event:
+                for sub in self.subscriptions:
+                    sub.unsubscribe()
         return finished
 
     def stats(self) -> Dict[str, Any]:
@@ -205,6 +216,8 @@ class EventQueue:
                 subs = self._subscriptions.get(event_type, [])
                 if subscription in subs:
                     subs.remove(subscription)
+                if not subs:
+                    self._subscriptions.pop(event_type, None)
 
     def _dispatch_loop(self) -> None:
         while True:
@@ -230,11 +243,12 @@ class EventQueue:
                 self._counts["unmatched"] += 1
         for sub in subs:
             try:
-                sub._deliver(event)
+                delivered = sub._deliver(event)
             except Exception:
                 with self._lock:
                     self._counts["failed"] += 1
                 logger.exception("Subscriber raised while handling %r event", event.type)
             else:
-                with self._lock:
-                    self._counts["delivered"] += 1
+                if delivered:
+                    with self._lock:
+                        self._counts["delivered"] += 1

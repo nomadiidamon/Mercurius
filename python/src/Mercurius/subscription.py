@@ -107,11 +107,11 @@ class Subscription:
             f"delivered={self._delivered} failed={self._failed}>"
         )
 
-    def _deliver(self, event) -> None:
+    def _deliver(self, event) -> bool:
         with self._lock:
             subscriber = self._subscriber if self._active else None
         if subscriber is None:
-            return
+            return False
         self._last_event_at = datetime.now().isoformat()
         try:
             subscriber.on_event(event)
@@ -120,3 +120,4 @@ class Subscription:
             self._last_error = repr(exc)
             raise
         self._delivered += 1
+        return True

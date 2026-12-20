@@ -15,6 +15,7 @@ _initialized = False
 _warned = False
 _atexit_registered = False
 _buses: List[Any] = []
+_generation = 0
 
 
 def init() -> None:
@@ -29,8 +30,9 @@ def init() -> None:
 
 def shutdown(drain: bool = True, timeout: float = 5.0) -> None:
     """Shut down every tracked bus and clear the registry. Safe to call repeatedly."""
-    global _initialized
+    global _initialized, _generation
     with _lock:
+        _generation += 1
         buses = list(_buses)
         _buses.clear()
         _initialized = False
@@ -50,6 +52,11 @@ def buses() -> Tuple[Any, ...]:
 
 def stats() -> Dict[str, Any]:
     return {"initialized": _initialized, "buses": [b.stats() for b in buses()]}
+
+
+def _generation_number() -> int:
+    with _lock:
+        return globals()["_generation"]
 
 
 def _register(bus: Any, *, warn: bool = True) -> None:

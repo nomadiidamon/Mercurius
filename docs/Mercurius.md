@@ -101,6 +101,11 @@ by the process-wide runtime. It can be used as a context manager; leaving the
 calls to `start()`, `create_queue()`, or `subscribe()` raise `RuntimeError`.
 Both methods return whether all queue workers finished before the timeout and
 are safe to call from a callback.
+`shutdown()` that returns `False` remains closed but keeps its workers and
+subscriptions alive until a repeated call completes the shutdown. Repeated
+calls resume cleanup and return `True` only after every worker is finished.
+Creating a queue on a stopped bus leaves the new queue stopped and does not
+start its worker.
 
 ## Process-wide helpers
 

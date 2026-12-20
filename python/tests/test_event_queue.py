@@ -1,3 +1,4 @@
+import pytest
 import threading
 
 from Mercurius import Event, EventQueue
@@ -126,3 +127,47 @@ def test_name_and_repr():
     q = EventQueue("named")
     assert q.name == "named"
     assert "named" in repr(q)
+
+
+def test_rejects_object_with_non_callable_on_event():
+    q = EventQueue("invalid")
+
+    class InvalidSubscriber:
+        on_event = None
+
+    try:
+        with pytest.raises(TypeError):
+            q.subscribe("T", InvalidSubscriber())
+    finally:
+        q.shutdown()
+
+
+def test_unsubscribe_removes_empty_event_type_registry_entry():
+    q = make_queue()
+    sub = q.subscribe("UNIQUE", Collector())
+    sub.unsubscribe()
+    assert q.stats()["subscriptions"] == 0
+    assert "UNIQUE" not in q._subscriptions
+    q.shutdown()
+
+
+def test_unsubscribed_subscription_does_not_inflate_delivered_count():
+    q = make_queue()
+    started = threading.Event()
+    release = threading.Event()
+
+    def blocker(event):
+        started.set()
+        assert release.wait(TIMEOUT)
+
+    q.subscribe("T", blocker)
+    later = q.subscribe("T", lambda event: None)
+    q.enqueue(Event("T"))
+    assert started.wait(TIMEOUT)
+    later.unsubscribe()
+    release.set()
+    thread = q._thread
+    thread.join(TIMEOUT)
+    q.stop()
+
+    assert q.stats()["delivered"] == 1

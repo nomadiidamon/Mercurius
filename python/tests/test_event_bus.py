@@ -1,7 +1,9 @@
 import pytest
+import threading
 
 from Mercurius import Event, EventBus
 from helpers import Collector
+from helpers import TIMEOUT
 
 
 def test_fifo_default_queue(bus):
@@ -116,3 +118,72 @@ def test_stats(bus):
     bus.create_queue(name="extra")
     s = bus.stats()
     assert s["running"] and len(s["queues"]) == 2
+
+
+def test_create_queue_on_stopped_bus_does_not_start_it():
+    bus = EventBus()
+    bus.stop()
+    queue = bus.create_queue()
+    assert not queue.is_running
+    assert bus.publish(Event("T")) == 0
+    bus.start()
+    assert queue.is_running
+    bus.shutdown()
+
+
+def test_subscribe_wins_lock_before_shutdown(bus, monkeypatch):
+    entered = threading.Event()
+    release = threading.Event()
+    original = bus.default_queue.subscribe
+
+    def paused_subscribe(event_types, subscriber):
+        entered.set()
+        assert release.wait(TIMEOUT)
+        return original(event_types, subscriber)
+
+    monkeypatch.setattr(bus.default_queue, "subscribe", paused_subscribe)
+    result = {}
+
+    def subscribe():
+        result["subscription"] = bus.subscribe("T", Collector())
+
+    subscribe_thread = threading.Thread(target=subscribe)
+    subscribe_thread.start()
+    assert entered.wait(TIMEOUT)
+
+    shutdown_thread = threading.Thread(target=bus.shutdown)
+    shutdown_thread.start()
+    release.set()
+    subscribe_thread.join(TIMEOUT)
+    shutdown_thread.join(TIMEOUT)
+
+    assert not subscribe_thread.is_alive()
+    assert not shutdown_thread.is_alive()
+    assert not result["subscription"].active
+
+
+def test_start_wins_lock_before_shutdown(bus, monkeypatch):
+    bus.stop()
+    entered = threading.Event()
+    release = threading.Event()
+    original = bus.default_queue.start
+
+    def paused_start():
+        entered.set()
+        assert release.wait(TIMEOUT)
+        return original()
+
+    monkeypatch.setattr(bus.default_queue, "start", paused_start)
+    start_thread = threading.Thread(target=bus.start)
+    start_thread.start()
+    assert entered.wait(TIMEOUT)
+
+    shutdown_thread = threading.Thread(target=bus.shutdown)
+    shutdown_thread.start()
+    release.set()
+    start_thread.join(TIMEOUT)
+    shutdown_thread.join(TIMEOUT)
+
+    assert not start_thread.is_alive()
+    assert not shutdown_thread.is_alive()
+    assert bus.is_closed

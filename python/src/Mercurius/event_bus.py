@@ -34,8 +34,14 @@ class EventBus:
         self._default_queue = EventQueue(f"{self._name}/default")
         self._queues: List[EventQueue] = [self._default_queue]
         self._queue_count = 0
-        runtime._register(self, warn=_warn_uninitialized)
-        self._default_queue.start()
+        generation = runtime._generation_number()
+        with runtime._lock:
+            if runtime._generation_number() != generation:
+                self._closed = True
+            else:
+                runtime._register(self, warn=_warn_uninitialized)
+                with self._lock:
+                    self._default_queue.start()
 
     @property
     def name(self) -> str:
@@ -78,7 +84,8 @@ class EventBus:
             label = name or f"queue-{self._queue_count}"
             queue = EventQueue(f"{self._name}/{label}", event_types, event_filter)
             self._queues.append(queue)
-            queue.start()
+            if self._default_queue.is_running:
+                queue.start()
         return queue
 
     def subscribe(
@@ -97,7 +104,7 @@ class EventBus:
             self._check_open()
             if target not in self._queues:
                 raise ValueError("queue does not belong to this bus")
-        return target.subscribe(event_types, subscriber)
+            return target.subscribe(event_types, subscriber)
 
     def publish(self, event: Event) -> int:
         """
@@ -110,7 +117,11 @@ class EventBus:
             raise TypeError(
                 f"expected an Event with a str type, got {type(event).__name__}"
             )
-        for q in self.queues:
+        with self._lock:
+            if self._closed:
+                return 0
+            queues = tuple(self._queues)
+        for q in queues:
             if q.enqueue(event):
                 accepted += 1
         return accepted
@@ -120,18 +131,20 @@ class EventBus:
         with self._lock:
             self._check_open()
             queues = list(self._queues)
-        stuck = []
-        for q in queues:
-            try:
-                q.start()
-            except RuntimeError:
-                stuck.append(q.name)
+            stuck = []
+            for q in queues:
+                try:
+                    q.start()
+                except RuntimeError:
+                    stuck.append(q.name)
         if stuck:
             raise RuntimeError(f"workers still running for queues: {stuck}")
 
     def stop(self, drain: bool = True, timeout: Optional[float] = 5.0) -> bool:
         """Stop all workers; subscriptions stay registered. True if every worker finished."""
-        results = [q.stop(drain=drain, timeout=timeout) for q in self.queues]
+        with self._lock:
+            queues = tuple(self._queues)
+        results = [q.stop(drain=drain, timeout=timeout) for q in queues]
         return all(results)
 
     def shutdown(self, drain: bool = True, timeout: Optional[float] = 5.0) -> bool:
@@ -141,15 +154,16 @@ class EventBus:
         Returns True if every worker finished.
         """
         with self._lock:
-            if self._closed:
-                return True
-            self._closed = True
+            if not self._closed:
+                self._closed = True
             queues = list(self._queues)
         results = [q.shutdown(drain=drain, timeout=timeout) for q in queues]
+        finished = all(results)
         with self._lock:
-            self._queues.clear()
+            if finished:
+                self._queues.clear()
         runtime._unregister(self)
-        return all(results)
+        return finished
 
     def stats(self) -> Dict[str, Any]:
         return {

@@ -9,6 +9,25 @@ releasing. Changes solely to migration or finalization plans are not recorded.
 
 ## [Unreleased]
 
+### Added
+
+- Added a dedicated documentation page for runnable Python examples.
+
+### Changed
+
+- Configured Doxygen to display Python examples as example content rather than
+  implementation source files.
+
+### Fixed
+
+- Fixed bus shutdown races that could retain subscriptions or start workers
+  after terminal shutdown.
+- Fixed custom queue creation on stopped buses and repeated shutdown results
+  after a timed-out worker.
+- Fixed delivery statistics for inactive subscriptions, removed empty
+  event-type registry entries, and rejected subscribers with non-callable
+  `on_event` attributes.
+
 ## [0.5.2] - 2026-12-19
 
 ### Changed

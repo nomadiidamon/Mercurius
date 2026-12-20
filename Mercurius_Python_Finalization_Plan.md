@@ -37,55 +37,7 @@ stop. Preserve the documented contract, including its limitations.
 The 2026-12-19 review inspected the Python core, relevant tests, and public
 documentation. Coordinated local reproductions confirmed the findings below;
 the existing suite still passed **167 tests** on Windows/Python 3.14.7. The
-reproductions are review evidence, not committed regression tests. No fixes
-have been made yet.
-
-### High priority: lifecycle and delivery
-
-1. **Subscribe can race shutdown.** `EventBus.subscribe()` checks the bus under
-   its lock but adds the subscription after releasing it. If shutdown finishes
-   in between, subscribe can return an active subscription on a closed bus's
-   detached queue, retaining the subscriber. See
-   [`event_bus.py`](python/src/Mercurius/event_bus.py#L84).
-2. **Workers can start after shutdown.** `EventBus.start()` snapshots queues
-   before starting them, and construction registers a bus before starting its
-   default queue. In coordinated reproductions, shutdown completed between
-   those steps and a worker subsequently started on a closed, untracked bus.
-   See [`event_bus.py`](python/src/Mercurius/event_bus.py#L30) and
-   [`runtime.py`](python/src/Mercurius/runtime.py#L29).
-3. **Creating a queue on a stopped bus starts it.** After `stop()`, creating a
-   custom queue and publishing returned one accepted queue and delivered the
-   event even though `bus.is_running` was false. This conflicts with the bus
-   documentation's statement that publishing while stopped drops events.
-   See [`event_bus.py`](python/src/Mercurius/event_bus.py#L65).
-4. **Timed-out shutdown misreports subsequent completion.** A blocked callback
-   made `shutdown(timeout=0)` return `False`, but a second call returned
-   `True` while its worker was still alive. The same reproduction showed that
-   `shutdown(drain=True)` releases subscriptions after the timeout, so a
-   pending event was not delivered when the worker resumed. Resolve and
-   document the intended drain/cleanup contract rather than treating a
-   timeout as a completed drain. See
-   [`event_bus.py`](python/src/Mercurius/event_bus.py#L137) and
-   [`event_queue.py`](python/src/Mercurius/event_queue.py#L180).
-
-### Medium priority: correctness and resource use
-
-5. **Skipped deliveries inflate statistics.** If an earlier callback blocks
-   after a subscription snapshot and a later subscriber is unsubscribed, the
-   later callback is skipped but the queue's `delivered` counter still
-   increases. A reproduction recorded two deliveries for one actual callback.
-   See [`event_queue.py`](python/src/Mercurius/event_queue.py#L225) and
-   [`subscription.py`](python/src/Mercurius/subscription.py#L110).
-6. **Unused event-type registry entries accumulate.** Unsubscribing removes
-   subscriptions from lists but leaves empty type keys behind. After 1,000
-   unique subscribe/unsubscribe operations, the queue had zero active
-   subscriptions and 1,000 retained type keys. See
-   [`event_queue.py`](python/src/Mercurius/event_queue.py#L202).
-7. **Malformed subscriber objects are accepted.** An object whose `on_event`
-   attribute is `None` is accepted at subscription time and later causes a
-   logged callback failure. Validate the callable interface at registration
-   without rejecting valid callable or object subscribers. See
-   [`event_queue.py`](python/src/Mercurius/event_queue.py#L96).
+reproductions are review evidence, not committed regression tests.
 
 ### Documentation gaps
 

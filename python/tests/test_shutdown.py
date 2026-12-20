@@ -97,3 +97,26 @@ def test_stop_without_drain_discards_queued_events():
     thread.join(TIMEOUT)
     assert seen == [1]
     bus.shutdown()
+
+
+def test_timeout_then_repeated_shutdown_waits_for_worker_and_releases_subscriptions():
+    bus = EventBus()
+    started = threading.Event()
+    release = threading.Event()
+
+    def blocker(event):
+        started.set()
+        assert release.wait(TIMEOUT)
+
+    sub = bus.subscribe("T", blocker)
+    bus.publish(Event("T"))
+    assert started.wait(TIMEOUT)
+
+    assert bus.shutdown(timeout=0) is False
+    assert sub.active
+    release.set()
+    worker = bus.default_queue._thread
+    worker.join(TIMEOUT)
+
+    assert bus.shutdown(timeout=0) is True
+    assert not sub.active
